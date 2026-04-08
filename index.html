@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ゴリラセールス | これがAI商談。終わらない追客リストを閉じ、新しい営業のスタンダードへ。</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --accent-blue: #60A5FA;
+            --accent-emerald: #34D399;
+            --dark-gray: #1F2937;
+            --light-gray: #F9FAFB;
+        }
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #FFFFFF;
+            color: var(--dark-gray);
+            overflow-x: hidden;
+            min-height: 100vh;
+            scroll-behavior: smooth;
+            -webkit-font-smoothing: antialiased;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .glass-card {
+            background: #FFFFFF;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+        }
+        .text-gradient {
+            background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-emerald) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float-1 { animation: float 4s infinite ease-in-out; }
+        .animate-float-2 { animation: float 5s infinite ease-in-out; animation-delay: 1s; }
+        
+        .btn-hover {
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .btn-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        /* --- Minimal Speech Bubble --- */
+        .bubble {
+            position: relative;
+            background: #FFFFFF;
+            border-radius: 14px;
+            padding: 12px 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+            border: 1px solid rgba(0,0,0,0.06);
+            color: #1F2937;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            line-height: 1.4;
+        }
+        .bubble::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-style: solid;
+        }
+        .bubble-left::after {
+            bottom: -12px;
+            right: 25px;
+            border-width: 12px 12px 0 0;
+            border-color: #FFFFFF transparent transparent transparent;
+        }
+        .bubble-right::after {
+            top: 15px;
+            left: -12px;
+            border-width: 8px 12px 8px 0;
+            border-color: transparent #FFFFFF transparent transparent;
+        }
+
+        /* --- Dynamic Diagonal & Staircase Layout --- */
+        .features-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+        @media (min-width: 1024px) {
+            .features-grid {
+                grid-template-columns: 1.15fr 1fr;
+                gap: 0;
+            }
+        }
+
+        .rising-process-area {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+        .process-svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+        .arc-path {
+            fill: none;
+            stroke: var(--accent-blue);
+            stroke-width: 4;
+            stroke-dasharray: 10, 10;
+            stroke-dashoffset: 1000;
+            transition: stroke-dashoffset 2s ease-in-out;
+        }
+        .animate-arc .arc-path { stroke-dashoffset: 0; }
+        .base-line { stroke: #E5E7EB; stroke-width: 2; stroke-linecap: round; }
+        .node-dot { fill: #D1D5DB; transition: all 0.3s ease; }
+        .node-label { font-size: 11px; font-weight: 800; fill: #9CA3AF; }
+        .shortcut-badge {
+            opacity: 0;
+            transform: translate(-50%, 20px);
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .animate-arc .shortcut-badge { opacity: 1; transform: translate(-50%, 0); transition-delay: 1s; }
+
+        .staircase-container { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; }
+        .stagger-card {
+            width: 100%;
+            max-width: 380px;
+            opacity: 0;
+            transform: translateX(40px);
+            transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .stagger-card.reveal { opacity: 1; transform: translateX(0); }
+        @media (min-width: 1024px) {
+            .stagger-card-1 { margin-left: auto; margin-right: 0; }
+            .stagger-card-2 { margin-left: auto; margin-right: 12%; }
+            .stagger-card-3 { margin-left: auto; margin-right: 24%; }
+        }
+
+        /* --- Circular Zoom Slider --- */
+        .roadmap-viewport {
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+            padding: 80px 0;
+            perspective: 1200px;
+            cursor: grab;
+            user-select: none;
+            mask-image: linear-gradient(to right, transparent, black 25%, black 75%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 25%, black 75%, transparent);
+        }
+        .roadmap-track { display: flex; gap: 2rem; width: max-content; will-change: transform; }
+        .task-card {
+            width: 320px;
+            min-width: 320px;
+            border: 1px solid #F3F4F6;
+            border-radius: 36px;
+            padding: 2.5rem 2rem;
+            background: #FFFFFF;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            flex-shrink: 0;
+            transform-origin: center center;
+            pointer-events: none;
+        }
+        .task-card.active { border-bottom: 6px solid var(--accent-emerald); }
+        .task-card.upcoming { background: #FAFBFC; }
+
+        section:nth-child(even) { background-color: var(--light-gray); }
+    </style>
+</head>
+<body>
+
+    <header class="fixed top-0 left-0 w-full z-50 glass">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="text-2xl font-black tracking-tight cursor-pointer" onclick="window.scrollTo(0,0)">
+                ゴリラセールス <span class="text-xl">🍌</span>
+            </div>
+            <nav class="hidden md:flex items-center space-x-10 text-sm font-bold text-gray-600">
+                <span class="nav-link hover:text-gray-900 transition-colors cursor-pointer" onclick="document.getElementById('impact').scrollIntoView()">導入メリット</span>
+                <span class="nav-link hover:text-gray-900 transition-colors cursor-pointer" onclick="document.getElementById('features').scrollIntoView()">変革の仕組み</span>
+                <span class="nav-link hover:text-gray-900 transition-colors cursor-pointer" onclick="document.getElementById('solutions').scrollIntoView()">ロードマップ</span>
+                <span class="nav-link hover:text-gray-900 transition-colors cursor-pointer" onclick="document.getElementById('cta-section').scrollIntoView()">デモ体験</span>
+            </nav>
+            <div>
+                <button onclick="window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'})" class="btn-hover bg-gray-900 text-white px-8 py-3 rounded-full text-sm font-bold">
+                    今すぐデモを開始
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-28 pb-24">
+        
+        <!-- Hero Section -->
+        <section class="max-w-7xl mx-auto px-6 py-12 md:py-24 !bg-transparent overflow-visible">
+            <div class="flex flex-col md:flex-row items-center gap-16">
+                <div class="flex-1 space-y-12">
+                    <div class="space-y-10">
+                        <h1 class="text-6xl md:text-8xl font-black leading-none tracking-tighter">
+                            <span class="block text-gray-900">これが</span>
+                            <span class="flex items-center justify-end mt-4 text-gradient">
+                                <span class="h-[2px] w-12 md:w-32 bg-gradient-to-r from-transparent to-blue-400 mr-4 opacity-40"></span>
+                                AI商談。
+                            </span>
+                        </h1>
+                        <div class="space-y-6">
+                            <div class="text-xl md:text-3xl font-bold leading-snug text-gray-800">
+                                <p class="block">終わらない追客リストを閉じ、</p>
+                                <p class="block mt-2 md:mt-4 md:pl-20 text-gray-600">新しい営業のスタンダードへ。</p>
+                            </div>
+                            <div class="text-lg text-gray-500 leading-relaxed max-w-xl font-medium">
+                                <p class="mb-2">顧客の熱狂が最高潮に達する瞬間を逃さない。</p>
+                                <p>人間の代わりにAIが商談をし、</p>
+                                <p class="md:whitespace-nowrap">ヒアリングから日程調整までのすべてをその場で完結させます。</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col md:flex-row items-center gap-8">
+                        <button onclick="window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'})" class="btn-hover bg-gray-900 text-white px-12 py-6 rounded-full text-xl font-black flex items-center gap-4 group whitespace-nowrap shadow-xl">
+                            今すぐデモを開始する
+                            <span class="text-2xl group-hover:translate-x-2 transition-transform">→</span>
+                        </button>
+                        <a href="#impact" class="text-blue-600 font-bold hover:underline text-base flex items-center gap-2 whitespace-nowrap">
+                            まずは効果をシミュレーション <span>▶</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="flex-1 relative w-full max-w-2xl mt-12 md:mt-0">
+                    <div class="relative z-10 w-full">
+                        <img src="Gemini_Generated_Image_90sgz590sgz590sg.jpg" alt="ゴリラセールス AIエージェント" class="w-full h-auto drop-shadow-2xl transform scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                        <div class="hidden w-full aspect-video bg-gray-100 rounded-3xl items-center justify-center text-gray-400 font-bold uppercase tracking-widest text-xs text-center p-8">
+                            🦍 System Image Loading...
+                        </div>
+                    </div>
+
+                    <!-- AI Agent Interaction Bubbles -->
+                    <div class="absolute -top-10 -left-4 md:-left-12 z-20 animate-float-1">
+                        <div class="bubble bubble-left border-l-4 border-blue-400">
+                            御社の課題、聞かせてください
+                        </div>
+                    </div>
+
+                    <div class="absolute -bottom-4 -right-4 md:-right-4 z-20 animate-float-2">
+                        <div class="bubble bubble-right border-r-4 border-emerald-400">
+                            最適解、お持ちしました
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Impact Section -->
+        <section id="impact" class="max-w-7xl mx-auto px-6 py-24 rounded-[40px] my-12 bg-white">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl md:text-6xl font-black mb-8 tracking-tighter text-gray-900 text-center leading-tight">
+                    <span class="inline-block break-keep">AI商談が生み出す</span><span class="inline-block break-keep">圧倒的な成果</span>
+                </h2>
+                <p class="text-gray-500 font-bold tracking-widest uppercase text-sm text-center">Quantifiable Impact of AI Sales</p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-12">
+                <div class="w-full lg:w-1/3 flex flex-col gap-4">
+                    <button onclick="updateDashboardData('rate')" id="btn-rate" class="text-left p-6 rounded-2xl border-2 border-blue-500 bg-blue-50 transition-all font-bold">
+                        <div class="text-blue-600 text-sm mb-2 tracking-wider uppercase font-black">01. Conversion Rate</div>
+                        <div class="text-xl">案件化率の最大化</div>
+                    </button>
+                    <button onclick="updateDashboardData('closing')" id="btn-closing" class="text-left p-6 rounded-2xl border-2 border-transparent hover:bg-gray-50 bg-white transition-all font-bold">
+                        <div class="text-emerald-600 text-sm mb-2 tracking-wider uppercase font-black">02. Win Rate</div>
+                        <div class="text-xl">商談成約率の向上</div>
+                    </button>
+                    <button onclick="updateDashboardData('admin')" id="btn-admin" class="text-left p-6 rounded-2xl border-2 border-transparent hover:bg-gray-50 bg-white transition-all font-bold">
+                        <div class="text-purple-600 text-sm mb-2 tracking-wider uppercase font-black">03. Admin Work</div>
+                        <div class="text-xl">事務工数の削減</div>
+                    </button>
+                </div>
+
+                <div class="w-full lg:w-2/3 bg-white rounded-3xl p-8 shadow-sm border border-gray-100 flex flex-col justify-center">
+                    <div id="dynamic-text-area" class="mb-6 text-center h-32 overflow-hidden">
+                        <h3 id="chart-title" class="text-2xl font-black text-gray-800">資料送付からの案件化率 (%)</h3>
+                        <p id="chart-desc" class="text-gray-500 font-medium mt-3 max-w-2xl mx-auto px-4 leading-relaxed italic">資料を読み終わった瞬間のアプローチにより、離脱を防ぎ案件数を最大化します。</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="impactChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section id="features" class="max-w-7xl mx-auto px-6 py-24 bg-white relative overflow-hidden">
+            <div class="max-w-4xl mx-auto mb-20 text-center">
+                <h2 class="text-4xl md:text-6xl font-black mb-8 tracking-tighter text-gray-900 leading-tight">
+                    <span class="inline-block break-keep">営業プロセスを</span><span class="inline-block break-keep">根底から変革する</span>
+                </h2>
+            </div>
+
+            <div class="features-grid" id="features-trigger">
+                <!-- Left Column: Rising Diagonal Diagram -->
+                <div class="rising-process-area">
+                    <svg class="process-svg" viewBox="0 0 500 400">
+                        <line class="base-line" x1="50" y1="350" x2="450" y2="50" />
+                        <circle class="node-dot" cx="50" cy="350" r="6" />
+                        <text class="node-label" x="20" y="375">問い合わせ</text>
+                        <circle class="node-dot" cx="183" cy="250" r="5" style="opacity:0.3" />
+                        <text class="node-label" x="150" y="280" style="opacity:0.3">日程調整</text>
+                        <circle class="node-dot" cx="316" cy="150" r="5" style="opacity:0.3" />
+                        <text class="node-label" x="290" y="180" style="opacity:0.3">1次商談</text>
+                        <circle class="node-dot" cx="450" cy="50" r="8" style="fill:var(--accent-emerald)" />
+                        <text class="node-label" x="420" y="30" style="fill:var(--accent-emerald)">成約 / 提案</text>
+                        <path class="arc-path" d="M 50,350 Q 150,50 450,50" />
+                    </svg>
+                    <div class="shortcut-badge absolute top-1/4 left-1/3 bg-blue-600 text-white text-[10px] md:text-xs font-black px-5 py-2 rounded-full shadow-2xl flex items-center gap-2 whitespace-nowrap">
+                        <span class="text-lg">⚡</span> AI商談ならリードタイム 0秒
+                    </div>
+                </div>
+
+                <!-- Right Column: Staircase Cards -->
+                <div class="staircase-container">
+                    <div class="stagger-card stagger-card-1 reveal">
+                        <div class="glass-card p-8 rounded-[40px] border-r-8 border-blue-400">
+                            <div class="flex items-center gap-4 mb-4">
+                                <span class="w-12 h-12 bg-blue-50 text-blue-500 rounded-2xl flex items-center justify-center text-3xl">⚡</span>
+                                <h3 class="text-xl md:text-2xl font-black tracking-tight">「機会損失」の終わり</h3>
+                            </div>
+                            <p class="text-gray-500 font-bold leading-relaxed text-sm">
+                                Web訪問の瞬間をAIが捕捉。顧客が一番話を聞きたい「今」を逃さず、確実な接点へと昇華させます。
+                            </p>
+                        </div>
+                    </div>
+                    <div class="stagger-card stagger-card-2 reveal">
+                        <div class="glass-card p-8 rounded-[40px] border-r-8 border-emerald-400">
+                            <div class="flex items-center gap-4 mb-4">
+                                <span class="w-12 h-12 bg-emerald-50 text-emerald-500 rounded-2xl flex items-center justify-center text-2xl font-black italic">Goal</span>
+                                <h3 class="text-xl md:text-2xl font-black tracking-tight">「正解」だけの対話</h3>
+                            </div>
+                            <p class="text-gray-500 font-bold leading-relaxed text-sm">
+                                シナリオに沿った確実な誘導。AIの迷いを排除し、最適化された最短ルートで成果へ直行させます。
+                            </p>
+                        </div>
+                    </div>
+                    <div class="stagger-card stagger-card-3 reveal">
+                        <div class="glass-card p-8 rounded-[40px] border-r-8 border-purple-400">
+                            <div class="flex items-center gap-4 mb-4">
+                                <span class="w-12 h-12 bg-purple-50 text-purple-500 rounded-2xl flex items-center justify-center text-3xl">📈</span>
+                                <h3 class="text-xl md:text-2xl font-black tracking-tight">離脱は「進化の種」</h3>
+                            </div>
+                            <p class="text-gray-500 font-bold leading-relaxed text-sm">
+                                離脱ポイントをAIが即座に特定。営業プロセスそのものをデータで研ぎ澄まし、勝率を最大化します。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Solutions Section - Roadmap -->
+        <section id="solutions" class="max-w-7xl mx-auto px-6 py-24 rounded-[40px] my-12 bg-gray-50 overflow-hidden text-center">
+            <div class="mb-20 space-y-4">
+                <h2 class="text-4xl md:text-6xl font-black tracking-tighter text-gray-900 leading-tight">教えるほどに研ぎ澄まされる</h2>
+                <p class="text-gray-600 font-bold max-w-2xl mx-auto leading-relaxed text-lg text-center">
+                    あなたの「勝ち筋」をインストールして<br class="hidden md:block">
+                    トップセールスの分身を創り上げる
+                </p>
+            </div>
+
+            <div class="roadmap-viewport" id="roadmap-viewport">
+                <div class="roadmap-track" id="roadmap-track">
+                    <div class="task-card active">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-emerald-50 text-emerald-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-emerald-100">Functional</span>
+                            <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-900 mb-3 text-center">自由なシナリオ分岐</h4>
+                        <p class="text-sm text-gray-500 font-bold leading-relaxed text-center">独自の営業戦略をシナリオ化。<br>確実なネクストアクションへ誘導。</p>
+                    </div>
+                    <div class="task-card active">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-emerald-50 text-emerald-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-emerald-100">Advanced</span>
+                            <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-900 mb-3 text-gradient text-center">商談の勝因解析</h4>
+                        <p class="text-sm text-gray-500 font-bold leading-relaxed text-center">成約パターンをAIが自動分析。<br>「なぜ売れたか」を組織の資産へ。</p>
+                    </div>
+                    <div class="task-card active">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-emerald-50 text-emerald-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-emerald-100">Released</span>
+                            <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-900 mb-3 text-center">Chatツール連携</h4>
+                        <p class="text-sm text-gray-500 font-bold leading-relaxed text-center">SlackやGoogle Chatと同期。<br>見込み客の動きをリアルタイム通知。</p>
+                    </div>
+                    <div class="task-card upcoming">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-blue-50 text-blue-500 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse">In Dev</span>
+                            <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-[8px] text-gray-300 font-bold">○</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-400 mb-3 text-center">SFA自動転記</h4>
+                        <p class="text-sm text-gray-400 font-bold leading-relaxed text-center">商談結果をCRMへ自動記録。<br>一人の営業の事務時間を大幅解放。</p>
+                    </div>
+                    <div class="task-card upcoming">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-blue-50 text-blue-500 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse">Future</span>
+                            <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-[8px] text-gray-300 font-bold">○</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-400 mb-3 text-center">営業資料の自動生成</h4>
+                        <p class="text-sm text-gray-400 font-bold leading-relaxed text-center">ヒアリング内容を即座に資料化。<br>商談後、10秒で提案書を送付。</p>
+                    </div>
+                    <div class="task-card upcoming">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="bg-blue-50 text-blue-500 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse">Roadmap</span>
+                            <div class="w-8 h-8 rounded-full border-2 border-gray-200 flex items-center justify-center text-[8px] text-gray-300 font-bold">○</div>
+                        </div>
+                        <h4 class="text-2xl font-black text-gray-400 mb-3 text-center">AIアバターの変更</h4>
+                        <p class="text-sm text-gray-400 font-bold leading-relaxed text-center">業界やターゲットに合わせ、<br>AIのビジュアルを自由自在に最適化。</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-12 flex flex-col items-center gap-4">
+                <p class="text-sm text-gray-400 font-bold italic text-center">※ドラッグまたはスワイプで自由に確認いただけます。</p>
+            </div>
+        </section>
+
+        <!-- Final CTA Section -->
+        <section id="cta-section" class="max-w-7xl mx-auto px-6 py-20 !bg-transparent text-center">
+            <div class="relative overflow-hidden bg-white rounded-[60px] border border-gray-100 shadow-2xl">
+                <div class="p-12 md:p-24 text-center space-y-10 text-gray-900">
+                    <h2 class="text-4xl md:text-6xl font-black leading-tight tracking-tighter text-center">
+                        さあ、新しい営業体験を。
+                    </h2>
+                    <p class="text-lg md:text-2xl text-gray-600 max-w-3xl mx-auto font-medium leading-relaxed text-center">
+                        「資料請求のあと、連絡が来ない」「日程調整だけで数日が過ぎる」<br>
+                        そんなこれまでの常識を、URL一つで塗り替えましょう。
+                    </p>
+                    <div class="flex items-center justify-center">
+                        <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="btn-hover bg-gray-900 text-white px-12 py-6 rounded-[32px] text-xl md:text-2xl font-black shadow-2xl flex items-center gap-4 group">
+                            <span>今すぐデモを開始する</span>
+                            <span class="group-hover:translate-x-2 transition-transform">→</span>
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-400 font-bold uppercase tracking-widest mt-4 text-center">※最短10秒で体験いただけます</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-16 border-t border-gray-100 bg-white">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-8 text-gray-500">
+            <div class="text-2xl font-black tracking-tighter text-gray-800">ゴリラセールス <span class="text-xl">🍌</span></div>
+            <div class="flex space-x-10 text-[10px] font-bold uppercase tracking-widest">
+                <span>プライバシーポリシー</span>
+                <span>利用規約</span>
+                <span>© 2026 Gorilla Sales Inc.</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const chartDataSets = {
+            rate: { 
+                title: '資料送付からの案件化率 (%)', 
+                desc: '資料を読み終わった瞬間のアプローチにより、離脱を防ぎ案件数を最大化します。', 
+                labels: ['従来の手動追客', 'ゴリラセールス'], 
+                data: [15, 38], 
+                colors: ['#E5E7EB', '#3B82F6'], 
+                yLabel: '案件化率 (%)' 
+            },
+            closing: { 
+                title: '有効商談の成約率 (%)', 
+                desc: 'AIが温度感の高い顧客のみを選別。商談工数を削減しつつ、成約率を劇的に引き上げます。', 
+                labels: ['無差別な商談', '選別された商談'], 
+                data: [20, 45], 
+                colors: ['#E5E7EB', '#10B981'], 
+                yLabel: '成約率 (%)' 
+            },
+            admin: { 
+                title: '週間の事務工数削減 (時間)', 
+                desc: '日程調整やレポート作成をAIが完結。事務作業から解放された時間は、勝機を逃さない「戦略の研磨」へと姿を変えます。', 
+                labels: ['導入前', '導入後'], 
+                data: [12.5, 1.5], 
+                colors: ['#E5E7EB', '#A855F7'], 
+                yLabel: '時間/週' 
+            }
+        };
+
+        let currentChart = null;
+        function renderChart(type) {
+            const ctx = document.getElementById('impactChart').getContext('2d');
+            const conf = chartDataSets[type];
+            if (currentChart) currentChart.destroy();
+            Chart.defaults.font.family = "'Inter', 'Noto Sans JP', sans-serif";
+            Chart.defaults.color = '#6B7280';
+            currentChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: conf.labels, datasets: [{ label: conf.yLabel, data: conf.data, backgroundColor: conf.colors, borderRadius: 12, borderSkipped: false, barThickness: 60 }] },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1F2937', padding: 12, titleFont: { weight: 'bold' } } }, 
+                    scales: { 
+                        y: { beginAtZero: true, grid: { color: 'rgba(0, 0, 0, 0.05)', drawBorder: false }, ticks: { font: { weight: '600' } } }, 
+                        x: { grid: { display: false, drawBorder: false }, ticks: { font: { weight: '700', size: 14 } } } 
+                    }, 
+                    animation: { duration: 800, easing: 'easeOutQuart' } 
+                }
+            });
+        }
+
+        function updateDashboardData(type) {
+            const titleEl = document.getElementById('chart-title');
+            const descEl = document.getElementById('chart-desc');
+            if (titleEl) titleEl.textContent = chartDataSets[type].title;
+            if (descEl) descEl.textContent = chartDataSets[type].desc;
+            const buttonMap = { rate: 'btn-rate', closing: 'btn-closing', admin: 'btn-admin' };
+            Object.keys(buttonMap).forEach(key => {
+                const el = document.getElementById(buttonMap[key]);
+                if (!el) return;
+                if(key === type) el.classList.add('border-blue-500', 'bg-blue-50');
+                else el.classList.remove('border-blue-500', 'bg-blue-50');
+            });
+            renderChart(type);
+        }
+
+        function initHybridZoomScroll() {
+            const viewport = document.getElementById('roadmap-viewport');
+            const track = document.getElementById('roadmap-track');
+            const originalCards = Array.from(track.children);
+            const cardWidth = 320;
+            const gap = 32; 
+            const unitWidth = (cardWidth + gap) * originalCards.length;
+
+            originalCards.forEach(card => track.appendChild(card.cloneNode(true)));
+            originalCards.forEach(card => track.appendChild(card.cloneNode(true)));
+
+            let currentX = 0;
+            let isDragging = false;
+            let isAutoPlaying = true;
+            let startX = 0;
+            let lastX = 0;
+
+            function update() {
+                if (isAutoPlaying && !isDragging) currentX -= 1.2;
+                if (currentX < -unitWidth) currentX += unitWidth;
+                if (currentX > 0) currentX -= unitWidth;
+                track.style.transform = `translateX(${currentX}px)`;
+
+                const viewportRect = viewport.getBoundingClientRect();
+                const center = viewportRect.left + viewportRect.width / 2;
+                Array.from(track.children).forEach(card => {
+                    const cardRect = card.getBoundingClientRect();
+                    const cardCenter = cardRect.left + cardRect.width / 2;
+                    const dist = Math.abs(center - cardCenter);
+                    const normalizedDist = Math.min(dist / (viewportRect.width / 1.4), 1);
+                    card.style.transform = `scale(${1.15 - (normalizedDist * 0.3)})`;
+                    card.style.opacity = 1 - (normalizedDist * 0.5);
+                    card.style.filter = `grayscale(${normalizedDist * 100}%)`;
+                    if (normalizedDist < 0.15) { card.style.zIndex = 10; card.style.borderColor = 'rgba(96,165,250,0.5)'; }
+                    else { card.style.zIndex = 1; card.style.borderColor = '#F3F4F6'; }
+                });
+                requestAnimationFrame(update);
+            }
+            function onStart(e) { isDragging = true; isAutoPlaying = false; startX = e.pageX || (e.touches && e.touches[0].pageX); lastX = currentX; }
+            function onMove(e) { if (!isDragging) return; const x = e.pageX || (e.touches && e.touches[0].pageX); currentX = lastX + (x - startX); }
+            function onEnd() { isDragging = false; }
+            
+            viewport.addEventListener('mousedown', onStart);
+            viewport.addEventListener('touchstart', onStart, {passive: true});
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('touchmove', onMove, {passive: true});
+            window.addEventListener('mouseup', onEnd);
+            window.addEventListener('touchend', onEnd);
+            update();
+        }
+
+        function initFeaturesObserver() {
+            const triggerEl = document.getElementById('features-trigger');
+            const staggerCards = document.querySelectorAll('.stagger-card');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        triggerEl.classList.add('animate-arc');
+                        staggerCards.forEach((card, index) => {
+                            setTimeout(() => { card.classList.add('reveal'); }, index * 250);
+                        });
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.3 });
+            observer.observe(triggerEl);
+        }
+
+        window.onload = function() {
+            updateDashboardData('rate');
+            initHybridZoomScroll();
+            initFeaturesObserver();
+        };
+    </script>
+</body>
+</html>
